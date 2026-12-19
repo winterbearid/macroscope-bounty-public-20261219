@@ -1,17 +1,18 @@
 <!doctype html><meta charset=utf-8><title>OAuth test</title><pre id=out>starting</pre><script>
 const out=document.getElementById('out');const log=s=>{out.textContent+=String(s)+'\n'};out.textContent='';
+addEventListener('unhandledrejection',e=>log('ERROR '+e.reason));
 const q=new URLSearchParams(location.search);
-const CLIENT='https://raw.githubusercontent.com/winterbearid/macroscope-bounty-public-20261219/main/oauth-client.2json';
+const CLIENT='https://raw.githubusercontent.com/winterbearid/macroscope-bounty-public-20261219/main/oauth-client2.json';
 const REDIR='https://winterbearid.github.io/macroscope-bounty-public-20261219/oauth-test.html';
 const VER='dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const BASE='https://api.macroscope.com/api/v1/workspaces/GITHUB_USER/125339154';
-async function show(label,url,opt={}){try{const r=await fetch(url,opt);const t=await r.text();log(label+' '+r.status+' '+t.slice(0,600).replace(/"(access_token|refresh_token|secret|apiKey|token)"\s*:\s*"[^"]*"/g,'"$1":"REDACTED"'));}catch(e){log(label+' FETCH_ERROR '+e)}}
+async function show(label,url,opt={}){try{const r=await fetch(url,opt);const t=await r.text();log(label+' '+r.status+' '+t.slice(0,800));}catch(e){log(label+' FETCH_ERROR '+e)}}
 (async()=>{
- if(q.get('spec')){const r=await fetch('https://docs.macroscope.com/openapi.json');const j=await r.json();for(const p in j.paths){log(p+' '+Object.keys(j.paths[p]).join(','))}return;}
- const code=q.get('code');if(!code){log('no code; scope param='+q.get('scope'));return;}
+ const code=q.get('code');if(!code){log('no code');return;}
  const body=new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:REDIR,client_id:CLIENT,code_verifier:VER,resource:'https://api.macroscope.com/api/v1'});
+ log('exchanging');
  const tr=await fetch('https://api.macroscope.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
- const tj=await tr.json().catch(()=>({}));log('token '+tr.status+' scope='+(tj.scope||'')+' type='+(tj.token_type||'')+' err='+(tj.error||'')+' '+(tj.error_description||''));
+ const tj=await tr.json().catch(()=>({}));log('token '+tr.status+' scope='+(tj.scope||'')+' err='+(tj.error||'')+' '+(tj.error_description||''));
  if(!tj.access_token)return;const H={Authorization:'Bearer '+tj.access_token,'Content-Type':'application/json'};
  await show('GET workspace',BASE,{headers:H});
  await show('GET settings',BASE+'/settings',{headers:H});
