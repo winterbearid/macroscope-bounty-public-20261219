@@ -1,0 +1,10 @@
+{
+  "client_id": "https://raw.githubusercontent.com/winterbearid/macroscope-bounty-public-20261219/main/oauth-client2.json",
+  "client_name": "Bounty Test 2",
+  "client_uri": "https://github.com/winterbearid/macroscope-bounty-public-20261219",
+  "redirect_uris": ["https://winterbearid.github.io/macroscope-bounty-public-20261219/oauth-test.html"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "macroscope:read"
+}
