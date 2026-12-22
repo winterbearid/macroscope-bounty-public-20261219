@@ -1,0 +1,5 @@
+[workspace]
+members = ["programs/candle-clash"]
+resolver = "2"
+[profile.release]
+overflow-checks = true

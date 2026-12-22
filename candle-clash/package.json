@@ -1,0 +1,8 @@
+{
+  "name": "candle-clash",
+  "version": "0.2.0",
+  "description": "60-second green/red candle prediction duels on Solana with MagicBlock Ephemeral Rollups, VRF chest and session keys. Solana Blitz v11.",
+  "type": "module",
+  "scripts": { "test": "node tests/game.test.mjs", "start": "npx --yes serve ." },
+  "license": "MIT"
+}

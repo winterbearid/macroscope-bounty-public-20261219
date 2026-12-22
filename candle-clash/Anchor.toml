@@ -1,0 +1,14 @@
+[toolchain]
+anchor_version = "1.0.2"
+[features]
+resolution = true
+skip-lint = false
+[programs.localnet]
+candle_clash = "CcLasH1111111111111111111111111111111111111"
+[programs.devnet]
+candle_clash = "CcLasH1111111111111111111111111111111111111"
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+[scripts]
+test = "npm test"

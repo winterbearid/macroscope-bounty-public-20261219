@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Candle Clash — 60-Second Prediction Duels on Solana</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e1a;color:#eef1ff;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:16px}
+main{max-width:760px;margin:auto}h1{margin:8px 0 2px;font-size:40px}.sub{color:#9aa7d0;margin:0 0 12px}
+.badges span{display:inline-block;background:#171d3d;border:1px solid #2a3468;border-radius:999px;padding:4px 12px;margin:2px;font-size:13px;color:#b9c6ff}
+canvas{background:#11162b;border:1px solid #232b52;border-radius:14px;width:100%;height:auto;margin-top:12px}
+#timerWrap{height:10px;background:#171d3d;border-radius:99px;overflow:hidden;margin:10px 0}
+#timer{height:100%;width:100%;background:linear-gradient(90deg,#16c784,#f0b90b);transition:width .2s linear}
+.btns{display:flex;gap:12px;justify-content:center;margin:12px 0}
+button{flex:1;max-width:300px;font-size:22px;font-weight:800;padding:18px;border:0;border-radius:14px;cursor:pointer;color:#fff}
+.g{background:#16c784}.r{background:#ea3943}button:disabled{opacity:.45;cursor:default}
+button.sel{outline:4px solid #fff;outline-offset:2px}
+#score{font-size:24px;font-weight:800}#msg{min-height:28px;font-size:18px}
+.card{background:#11162b;border:1px solid #232b52;border-radius:14px;padding:14px;margin:12px 0;text-align:left}
+#log{font-size:14px;color:#b9c6ff;line-height:1.7;max-height:180px;overflow:auto}
+.small{color:#9aa7d0;font-size:14px;line-height:1.6}
+#again{background:#7c5cff;max-width:300px}
+</style></head><body><main>
+<h1>⚔️ Candle Clash</h1>
+<p class="sub">60-second prediction duels. Will the next candle close <b style="color:#16c784">GREEN</b> or <b style="color:#ea3943">RED</b>? Beat the bot. Streaks open the chest 🎁</p>
+<div class="badges"><span>⚡ Ephemeral Rollups — zero-fee rounds</span><span>🎲 VRF chest</span><span>🔑 Session keys — no popups</span><span>Solana Blitz v11</span></div>
+<canvas id="c" width="720" height="300"></canvas>
+<div id="timerWrap"><div id="timer"></div></div>
+<div id="score">Press start — 10 candles, 6 seconds each</div>
+<div id="msg"></div>
+<div class="btns">
+<button class="g" id="bg" onclick="choose(1)" disabled>🟢 GREEN</button>
+<button class="r" id="br" onclick="choose(-1)" disabled>🔴 RED</button>
+</div>
+<button id="again" onclick="start()">▶️ Start duel</button>
+<div class="card"><b>How it works</b><p class="small">Each candle runs 6 seconds. Lock GREEN or RED before it closes — correct = 100 pts + 25 per streak. Three straight wins open the VRF chest (+150). The bot reads the trend, so don't just guess: watch momentum. On-chain, every duel is one account delegated to a MagicBlock Ephemeral Rollup, so picks are instant and zero-fee; a session key signs for you (no wallet popup per candle), and the chest bonus is decided by MagicBlock VRF so nobody can rig it.</p>
+<div id="log"></div><p class="small" id="best"></p></div>
+</main>
+<script type="module">
+import { createGame, pick, tickPrice, settleCandle, botChoose, winner, CANDLE_MS } from './game.js';
+let g=null, tickInt=null, candleStart=0, live=[100];
+const $=id=>document.getElementById(id), ctx=$('c').getContext('2d');
+function draw(){
+  ctx.clearRect(0,0,720,300);
+  const all=[...g.candles.flatMap(k=>[k.high,k.low]),...live,g.open];
+  let mn=Math.min(...all)-1,mx=Math.max(...all)+1;
+  const Y=p=>280-(p-mn)/(mx-mn)*260, W=720/11;
+  ctx.strokeStyle='#232b52';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,Y(g.open));ctx.lineTo(720,Y(g.open));ctx.stroke();ctx.setLineDash([]);
+  g.candles.forEach((k,i)=>{const x=20+i*W,col=k.green?'#16c784':'#ea3943';ctx.strokeStyle=col;ctx.fillStyle=col;
+    ctx.beginPath();ctx.moveTo(x+W/3,Y(k.high));ctx.lineTo(x+W/3,Y(k.low));ctx.stroke();
+    const t=Y(Math.max(k.open,k.close)),b=Y(Math.min(k.open,k.close));ctx.fillRect(x,t,W*2/3,Math.max(3,b-t));
+    ctx.font='16px system-ui';ctx.fillText(k.yourPick===1?'🟢':k.yourPick===-1?'🔴':'⚪',x+4,296);});
+  // live candle
+  const i=g.candles.length,x=20+i*W,col=g.price>=g.open?'#16c784':'#ea3943';
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.globalAlpha=.85;
+  ctx.beginPath();ctx.moveTo(x+W/3,Y(g.high));ctx.lineTo(x+W/3,Y(g.low));ctx.stroke();
+  const t=Y(Math.max(g.open,g.price)),b=Y(Math.min(g.open,g.price));ctx.fillRect(x,t,W*2/3,Math.max(3,b-t));ctx.globalAlpha=1;
+  ctx.fillStyle='#fff';ctx.font='bold 22px system-ui';ctx.fillText('$'+g.price.toFixed(2),16,30);
+  ctx.font='15px system-ui';ctx.fillStyle='#9aa7d0';ctx.fillText('open $'+g.open.toFixed(2),16,52);
+}
+function hud(){
+  $('score').textContent=g.phase==='finished'
+    ?`🏁 Final — You ${g.you} · Bot ${g.bot} ${winner(g)==='you'?'🏆 YOU WIN!':winner(g)==='bot'?'🤖 Bot wins':'🤝 Draw'}`
+    :`Candle ${g.candle}/10 · You ${g.you} — Bot ${g.bot} · Streak 🔥${g.streak}${g.yourPick?' · locked '+(g.yourPick>0?'🟢':'🔴'):''}`;
+  $('log').innerHTML=g.log.slice().reverse().join('<br>');
+}
+window.choose=d=>{if(g&&pick(g,d)){$('bg').classList.toggle('sel',d>0);$('br').classList.toggle('sel',d<0);hud();}};
+window.start=()=>{
+  g=createGame();botChoose(g);live=[g.price];candleStart=Date.now();
+  $('bg').disabled=$('br').disabled=false;$('again').textContent='↻ Restart duel';$('msg').textContent='Pick GREEN or RED before the candle closes!';
+  clearInterval(tickInt);
+  tickInt=setInterval(()=>{
+    tickPrice(g);live.push(g.price);if(live.length>60)live.shift();
+    const left=Math.max(0,CANDLE_MS-(Date.now()-candleStart));
+    $('timer').style.width=(left/CANDLE_MS*100)+'%';draw();
+    if(left<=0){
+      const r=settleCandle(g);live=[g.price];candleStart=Date.now();
+      $('bg').classList.remove('sel');$('br').classList.remove('sel');
+      $('msg').textContent=r.gained?`✅ ${r.green?'GREEN':'RED'}! +${r.gained}${r.chest?' 🎁 VRF CHEST OPENED!':''}`:`❌ ${r.green?'GREEN':'RED'} — candle got you.`;
+      if(r.finished){clearInterval(tickInt);$('bg').disabled=$('br').disabled=true;$('timer').style.width='0%';
+        const best=Math.max(g.you,+(localStorage.getItem('cc-best')||0));localStorage.setItem('cc-best',best);
+        $('best').textContent=`🏆 Your best score: ${best} · Best streak 🔥${g.bestStreak} · Chests 🎁${g.chests}`;}
+      hud();draw();
+    }
+  },200);
+  hud();draw();
+};
+$('best').textContent=localStorage.getItem('cc-best')?`🏆 Your best score: ${localStorage.getItem('cc-best')}`:'';
+g=createGame();draw();
+</script></body></html>
